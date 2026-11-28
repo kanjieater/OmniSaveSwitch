@@ -24,6 +24,7 @@ struct TlsMock {
     int current_index = 0;
     unsigned firmware = 0x160100;
     bool ssl_init_failure = false;
+    unsigned clock_initializations = 0;
     bool rng_init_failure = false;
     bool rng_request_failure = false;
     unsigned rng_exits = 0, rng_requests = 0;

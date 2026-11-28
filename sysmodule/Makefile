@@ -30,7 +30,7 @@ LIBDIRS	:= /opt/omnisave/curl $(PORTLIBS) $(LIBNX)
 # Optional on-device heap validation; excluded from normal/release builds.
 ifeq ($(TLS_HEAP_PROBE),1)
 SOURCES += ../tools/heap-probe
-LDFLAGS += -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=curl_easy_perform
+LDFLAGS += -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=curl_easy_perform,--wrap=curl_easy_init,--wrap=__libnx_init_time
 endif
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))

@@ -10,6 +10,10 @@
 #error "OmniSave requires mbedTLS certificate date verification"
 #endif
 
+// Custom sysmodule __appInit skips libnx's default newlib clock bootstrap.
+// mbedTLS uses C time(), unlike the SDK clock used by the event logger.
+extern "C" void __libnx_init_time(void);
+
 static mbedtls_x509_crt s_roots;
 static bool s_initialized = false;
 static bool s_curl_ready = false;
@@ -115,6 +119,7 @@ void tls_initialize(void) {
         return;
     s_initialized = true;
     s_status_pending = true;
+    __libnx_init_time();
     mbedtls_x509_crt_init(&s_roots);
     Result random = csrngInitialize();
     if (R_FAILED(random)) {

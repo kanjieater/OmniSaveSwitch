@@ -34,6 +34,9 @@ has not been reverse-engineered.
 - Initialize and hold Nintendo's CSPRNG for the TLS lifetime, and check every
   TLS random-byte request. This avoids the SDK entropy shim's unchecked-error
   behavior without an insecure RNG fallback.
+- Run libnx's standard C-clock bootstrap before curl initialization. Custom
+  sysmodule startup omits the default app initialization; SDK log timestamps
+  alone do not establish that C `time()` is initialized for mbedTLS.
 - Retain existing easy-handle reuse and TLS session caching behavior.
 - Keep the sysmodule's existing 1 MiB inner heap unchanged.
 
@@ -60,17 +63,25 @@ remain maintenance work; these pins are not a promise of indefinite support.
 
 Host policy tests cover trusted-status filtering, firmware-specific CA IDs,
 backend/initialization failures, malformed and partially imported stores,
-mandatory verification configuration, CSPRNG failures, failed setopts, lifetime/reuse, and balanced
-cleanup. They mock cryptography; they do not substitute for certificate tests.
+mandatory verification configuration, CSPRNG failures, one-time C-clock bootstrap,
+failed setopts, lifetime/reuse, and balanced cleanup. They mock cryptography; they do not substitute for certificate tests.
 
-Hardware results must be recorded separately and must not be inferred from the
-original standalone checker:
+The production-backend NRO at `2db0e12` passed **8/8** on 2026-11-27: 54 trusted
+roots, configured endpoint and public control HTTP 200, repeated connection reuse,
+and independent expiry (`0x1`), trust (`0x8`), and hostname (`0x4`) rejections.
+These are new backend tests, not results inferred from the original checker.
 
-- [ ] Modified curl + production trust loader accepts the current endpoint.
-- [ ] Repeated health requests reuse a live connection.
-- [ ] Independently rejects expired certificates (expiry flag).
-- [ ] Independently rejects untrusted/self-signed certificates (trust flag).
-- [ ] Rejects wrong hostname (hostname flag).
+The first sysmodule candidate still returned curl 35. Its failed-request heap
+arena peak was 413744 bytes, with zero allocation failures; this does **not**
+establish the budget for successful transfers. The subsequent C-clock bootstrap
+fix requires sysmodule restart and before/after telemetry confirmation.
+
+- [x] Modified curl + production trust loader accepts the endpoint in the NRO.
+- [x] Repeated NRO health requests reuse a live connection.
+- [x] Independently rejects expired certificates (expiry flag).
+- [x] Independently rejects untrusted/self-signed certificates (trust flag).
+- [x] Rejects wrong hostname (hostname flag).
+- [ ] Clock-initialized sysmodule accepts the endpoint.
 - [ ] Actual queued save upload succeeds before rebooting the failing Switch.
 - [ ] Actual save download/checkpoint verification/injection succeeds.
 - [ ] Upload/download recovery after sleep/wake succeeds.

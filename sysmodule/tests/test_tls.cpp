@@ -19,6 +19,7 @@ SCENARIO_METHOD(TlsFixture, "TLS imports enabled trusted Nintendo roots once",
         tls_mock.untrusted_ids = {1, 1002, 1017};
         tls_initialize();
         THEN("only trusted roots are imported, and the service is balanced") {
+            REQUIRE(tls_mock.clock_initializations == 1);
             REQUIRE(tls_mock.ids.size() == 63);
             REQUIRE(tls_mock.ids.front() == 1);
             REQUIRE(tls_mock.ids.back() == 1059);
@@ -49,6 +50,7 @@ SCENARIO_METHOD(TlsFixture, "TLS imports enabled trusted Nintendo roots once",
             THEN("live roots and curl globals are not recreated") {
                 REQUIRE(tls_mock.selections == 1);
                 REQUIRE(tls_mock.init_calls == 1);
+                REQUIRE(tls_mock.clock_initializations == 1);
                 REQUIRE(tls_mock.parses == 60);
             }
         }

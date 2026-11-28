@@ -17,6 +17,7 @@ static bool fault(RootFault kind) {
 extern "C" bool hosversionAtLeast(u32 major, u32 minor, u32 micro) {
     return tls_mock.firmware >= ((major << 16) | (minor << 8) | micro);
 }
+extern "C" void __libnx_init_time(void) { ++tls_mock.clock_initializations; }
 extern "C" Result csrngInitialize(void) {
     return tls_mock.rng_init_failure ? 1 : 0;
 }
