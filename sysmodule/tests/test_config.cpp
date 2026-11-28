@@ -103,6 +103,18 @@ SCENARIO("config_load parses device_suffix", "[config]") {
     }
 }
 
+SCENARIO("New config documents mandatory HTTPS verification", "[config][tls]") {
+    g_vfs = VfsData{};
+    g_fs.impl = &g_vfs;
+    g_vfs.make_dir(OMNI_ROOT);
+    config_load(&g_fs);
+    REQUIRE(g_vfs.has_file(OMNI_ROOT "/config.ini"));
+    auto bytes = g_vfs.get_file(OMNI_ROOT "/config.ini");
+    std::string text(bytes.begin(), bytes.end());
+    REQUIRE(text.find("HTTPS verification is always enabled") != std::string::npos);
+    REQUIRE(text.find("verify_tls=0") == std::string::npos);
+}
+
 // ── config_apply_device_suffix ────────────────────────────────────────────────
 
 SCENARIO("config_apply_device_suffix appends to device ID when suffix set", "[config]") {

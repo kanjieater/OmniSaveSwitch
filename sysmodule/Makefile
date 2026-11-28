@@ -25,7 +25,13 @@ ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
 LIBS	:= -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lz -lnx
-LIBDIRS	:= $(PORTLIBS) $(LIBNX)
+LIBDIRS	:= /opt/omnisave/curl $(PORTLIBS) $(LIBNX)
+
+# Optional on-device heap validation; excluded from normal/release builds.
+ifeq ($(TLS_HEAP_PROBE),1)
+SOURCES += ../tools/heap-probe
+LDFLAGS += -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=curl_easy_perform
+endif
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
 

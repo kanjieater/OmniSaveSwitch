@@ -1,0 +1,14 @@
+--- a/m4/curl-functions.m4
++++ b/m4/curl-functions.m4
+@@ -7292 +7291,0 @@
+-   AC_REQUIRE([AC_RUN_IFELSE])dnl
+--- a/lib/hos.c
++++ b/lib/hos.c
+@@ -25 +25 @@
+-#ifdef USE_LIBNX
++#ifdef __SWITCH__
+--- a/lib/hos.h
++++ b/lib/hos.h
+@@ -26 +26 @@
+-#ifdef USE_LIBNX
++#ifdef __SWITCH__

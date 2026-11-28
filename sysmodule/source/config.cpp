@@ -56,18 +56,23 @@ void config_load(FsFileSystem* fs) {
     FsFile file;
     Result rc = fsFsOpenFile(fs, OMNI_ROOT "/config.ini", FsOpenMode_Read, &file);
     if (R_FAILED(rc)) {
-        fs_write_text_file(fs, OMNI_ROOT "/config.ini",
+        fs_write_text_file(
+            fs, OMNI_ROOT "/config.ini",
             "# OmniSave Configuration\n"
             "# server_address=https://your-server.example.com\n"
             "server_address=\n"
-            "# device_token=sk_device_...  (generate in OmniSave web UI after first sync)\n"
+            "# device_token=sk_device_...  (generate in OmniSave web UI after "
+            "first sync)\n"
             "device_token=\n"
-            "# nickname=My Switch  (bootstrap hint; server auto-labels on first registration)\n"
+            "# nickname=My Switch  (bootstrap hint; server auto-labels on "
+            "first registration)\n"
             "nickname=\n"
             "# verbose_notifications=0  (1 = also show conflict/sweep events)\n"
             "verbose_notifications=0\n"
-            "# verify_tls=0  (set 0 if using a self-signed cert with https)\n"
-            "# device_suffix=  (optional; append to device ID to distinguish SysNAND from EmuNAND)\n"
+            "# HTTPS verification is always enabled; legacy verify_tls is "
+            "ignored.\n"
+            "# device_suffix=  (optional; append to device ID to distinguish "
+            "SysNAND from EmuNAND)\n"
             "# Example for EmuNAND: device_suffix=emu\n"
             "device_suffix=\n");
         return;

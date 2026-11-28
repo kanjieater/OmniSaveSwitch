@@ -2,7 +2,7 @@
 #include "xxhash.h"
 #include <stdio.h>
 #include <string.h>
-#include <curl/curl.h>
+#include "tls.h"
 #include "omnisave.h"
 
 #pragma GCC diagnostic ignored "-Wformat-truncation"
@@ -129,16 +129,13 @@ static int progress_cb(void* p, curl_off_t dt, curl_off_t dn,
 // ---------------------------------------------------------------------------
 
 static CURL* make_curl(const char* url, char errbuf[CURL_ERROR_SIZE]) {
-    CURL* c = curl_easy_init();
+    CURL *c = tls_easy_init();
     if (!c) return NULL;
     errbuf[0] = '\0';
-    long tls_verify = (g_config.verify_tls && strcmp(g_config.server_scheme, "https") == 0) ? 1L : 0L;
     curl_easy_setopt(c, CURLOPT_URL,              url);
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER,      errbuf);
     curl_easy_setopt(c, CURLOPT_USERAGENT,        "OmniSave-Sysmodule/" OMNISAVE_VERSION);
     curl_easy_setopt(c, CURLOPT_IPRESOLVE,        CURL_IPRESOLVE_V4);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER,   tls_verify);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST,   tls_verify ? 2L : 0L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT,   10L);
     curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, progress_cb);
     curl_easy_setopt(c, CURLOPT_NOPROGRESS,       0L);
@@ -173,15 +170,12 @@ static struct curl_slist* append_auth_header_early(struct curl_slist* hdrs) {
 // ---------------------------------------------------------------------------
 
 CURL* http_upload_handle_create(void) {
-    CURL* c = curl_easy_init();
+    CURL *c = tls_easy_init();
     if (!c) return NULL;
     g_http_last_err[0] = '\0';
-    long tls_verify = (g_config.verify_tls && strcmp(g_config.server_scheme, "https") == 0) ? 1L : 0L;
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER,       g_http_last_err);
     curl_easy_setopt(c, CURLOPT_USERAGENT,         "OmniSave-Sysmodule/" OMNISAVE_VERSION);
     curl_easy_setopt(c, CURLOPT_IPRESOLVE,         CURL_IPRESOLVE_V4);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER,    tls_verify);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST,    tls_verify ? 2L : 0L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT,    10L);
     curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION,  progress_cb);
     curl_easy_setopt(c, CURLOPT_NOPROGRESS,        0L);
@@ -207,15 +201,12 @@ CURL* http_upload_handle_create(void) {
 }
 
 CURL* http_download_handle_create(void) {
-    CURL* c = curl_easy_init();
+    CURL *c = tls_easy_init();
     if (!c) return NULL;
     g_http_last_err[0] = '\0';
-    long tls_verify = (g_config.verify_tls && strcmp(g_config.server_scheme, "https") == 0) ? 1L : 0L;
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER,      g_http_last_err);
     curl_easy_setopt(c, CURLOPT_USERAGENT,        "OmniSave-Sysmodule/" OMNISAVE_VERSION);
     curl_easy_setopt(c, CURLOPT_IPRESOLVE,        CURL_IPRESOLVE_V4);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER,   tls_verify);
-    curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST,   tls_verify ? 2L : 0L);
     curl_easy_setopt(c, CURLOPT_CONNECTTIMEOUT,   10L);
     curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, progress_cb);
     curl_easy_setopt(c, CURLOPT_NOPROGRESS,       0L);

@@ -32,6 +32,7 @@ CMD ["bash", "-c", \
        --root /app \
        --filter '.*/sysmodule/source/.*' --filter '.*/overlay/source/.*' \
        /app/build-cpp-tests/CMakeFiles/omni_core.dir \
+       /app/build-cpp-tests/CMakeFiles/omnisave_tls_tests.dir \
        /app/build-overlay-tests/CMakeFiles/overlay_parsers.dir \
   && diff-cover /app/coverage-cpp.xml \
        --compare-branch=origin/main \

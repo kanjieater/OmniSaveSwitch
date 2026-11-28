@@ -16,6 +16,7 @@ typedef int16_t  s16;
 typedef int32_t  s32;
 typedef int64_t  s64;
 typedef u32      Result;
+#include "tls_ssl.h"
 
 #define R_SUCCEEDED(rc)  ((rc) == 0u)
 #define R_FAILED(rc)     ((rc) != 0u)
@@ -94,6 +95,7 @@ typedef struct {
 extern "C" {
 #endif
 
+Result fsOpenSdCardFileSystem(FsFileSystem *out);
 Result fsFsOpenDirectory(FsFileSystem* fs, const char* path, u32 mode, FsDir* out);
 Result fsDirRead(FsDir* dir, s64* out_count, size_t max_entries, FsDirectoryEntry* entries);
 void   fsDirClose(FsDir* dir);
