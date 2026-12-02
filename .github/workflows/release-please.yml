@@ -1,19 +1,33 @@
 name: Release Please
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
 
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   release-please:
     runs-on: ubuntu-latest
     steps:
       - uses: googleapis/release-please-action@v4
+        id: release
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
-          token: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      # GITHUB_TOKEN-created tags do not trigger a push workflow. Explicit
+      # workflow_dispatch does, without relying on a long-lived personal token.
+      - name: Build published release
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: |
+          gh workflow run release-build.yml --repo "$GITHUB_REPOSITORY" \
+            --ref "$TAG_NAME" -f tag_name="$TAG_NAME"
