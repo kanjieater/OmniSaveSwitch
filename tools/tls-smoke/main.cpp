@@ -70,23 +70,26 @@ static bool health_url(char *url, size_t capacity) {
 }
 
 static bool check(CURL *curl, const char *url, const char *label,
-                  long expected_flags) {
+                  long expected_flags, long expected_connections = -1) {
     char error[CURL_ERROR_SIZE] = {};
     curl_easy_setopt(curl, CURLOPT_URL, url);
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, error);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 20L);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, discard);
+    verify_flags = 0;
     CURLcode result = curl_easy_perform(curl);
     long http = 0, connects = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http);
     curl_easy_getinfo(curl, CURLINFO_NUM_CONNECTS, &connects);
     bool valid =
         expected_flags == 0
-            ? result == CURLE_OK && verify_flags == 0
+            ? result == CURLE_OK && verify_flags == 0 && http == 200 &&
+                  (expected_connections < 0 || connects == expected_connections)
             : (result == CURLE_PEER_FAILED_VERIFICATION ||
                result == CURLE_SSL_CONNECT_ERROR) &&
-                  verify_flags == static_cast<uint32_t>(expected_flags);
+                  verify_flags == static_cast<uint32_t>(expected_flags) &&
+                  http == 0;
     fs_log(nullptr,
            "%s: %s curl=%d verify=0x%lX HTTP=%ld new_connections=%ld error=%s",
            label, valid ? "PASS" : "FAIL/INCONCLUSIVE",
@@ -111,7 +114,8 @@ int main() {
         if (curl) {
             if (health_url(url, sizeof(url))) {
                 for (unsigned i = 0; i < 4; ++i)
-                    passed += check(curl, url, "configured health/reuse", 0);
+                    passed += check(curl, url, "configured health/reuse", 0,
+                                    i == 0 ? 1 : 0);
             }
             passed += check(curl, "https://sha256.badssl.com/",
                             "valid public control", 0);
@@ -121,7 +125,7 @@ int main() {
                             "untrusted CA", 0x08);
             passed += check(curl, "https://wrong.host.badssl.com/",
                             "wrong hostname", 0x04);
-            curl_easy_cleanup(curl);
+            tls_easy_cleanup(curl);
         } else {
             fs_log(nullptr, "TLS initialization failed closed: %s",
                    g_http_last_err);

@@ -129,7 +129,7 @@ static int progress_cb(void* p, curl_off_t dt, curl_off_t dn,
 // ---------------------------------------------------------------------------
 
 static CURL* make_curl(const char* url, char errbuf[CURL_ERROR_SIZE]) {
-    CURL *c = tls_easy_init();
+    CURL *c = tls_easy_init(strcmp(g_config.server_scheme, "http") != 0);
     if (!c) return NULL;
     errbuf[0] = '\0';
     curl_easy_setopt(c, CURLOPT_URL,              url);
@@ -152,7 +152,7 @@ static int finish_curl(CURL* c, char errbuf[CURL_ERROR_SIZE]) {
         snprintf(g_http_last_err, sizeof(g_http_last_err),
                  "curl: %s", errbuf[0] ? errbuf : curl_easy_strerror(rc));
     }
-    curl_easy_cleanup(c);
+    tls_easy_cleanup(c);
     return (int)status;
 }
 
@@ -170,7 +170,7 @@ static struct curl_slist* append_auth_header_early(struct curl_slist* hdrs) {
 // ---------------------------------------------------------------------------
 
 CURL* http_upload_handle_create(void) {
-    CURL *c = tls_easy_init();
+    CURL *c = tls_easy_init(strcmp(g_config.server_scheme, "http") != 0);
     if (!c) return NULL;
     g_http_last_err[0] = '\0';
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER,       g_http_last_err);
@@ -201,7 +201,7 @@ CURL* http_upload_handle_create(void) {
 }
 
 CURL* http_download_handle_create(void) {
-    CURL *c = tls_easy_init();
+    CURL *c = tls_easy_init(strcmp(g_config.server_scheme, "http") != 0);
     if (!c) return NULL;
     g_http_last_err[0] = '\0';
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER,      g_http_last_err);
@@ -231,7 +231,7 @@ CURL* http_download_handle_create(void) {
 void http_handle_close(CURL* c) {
     curl_slist_free_all(s_upload_hdrs);   s_upload_hdrs   = NULL;
     curl_slist_free_all(s_download_hdrs); s_download_hdrs = NULL;
-    curl_easy_cleanup(c);
+    tls_easy_cleanup(c);
 }
 
 static struct curl_slist* append_device_id(struct curl_slist* hdrs) {

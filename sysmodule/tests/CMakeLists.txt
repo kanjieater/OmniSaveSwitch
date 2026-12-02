@@ -110,6 +110,7 @@ target_compile_options(omnisave_state_tests PRIVATE -Wall -Wextra -Wno-unused-pa
 # TLS trust policy uses isolated native/curl/mbedTLS mocks (no network).
 add_executable(omnisave_tls_tests
     test_tls.cpp
+    test_tls_recovery.cpp
     ${SOURCE_DIR}/tls.cpp
     ${MOCK_DIR}/tls_deps.cpp
 )

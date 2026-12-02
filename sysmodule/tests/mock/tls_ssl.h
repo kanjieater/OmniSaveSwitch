@@ -12,6 +12,10 @@ typedef struct {
 extern "C" {
 #endif
 bool hosversionAtLeast(u32 major, u32 minor, u32 micro);
+typedef enum { TimeType_UserSystemClock } TimeType;
+Result timeGetCurrentTime(TimeType type, u64 *value);
+u64 armGetSystemTick(void);
+u64 armNsToTicks(u64 ns);
 Result csrngInitialize(void);
 void csrngExit(void);
 Result csrngGetRandomBytes(void *buffer, size_t size);

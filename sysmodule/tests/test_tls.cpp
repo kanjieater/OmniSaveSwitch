@@ -5,13 +5,7 @@
 #include <mbedtls/ssl.h>
 #include <mbedtls/entropy.h>
 
-struct TlsFixture {
-    TlsFixture() {
-        tls_cleanup();
-        tls_mock = TlsMock{};
-    }
-    ~TlsFixture() { tls_cleanup(); }
-};
+#include "tls_fixture.h"
 
 SCENARIO_METHOD(TlsFixture, "TLS imports enabled trusted Nintendo roots once",
                 "[tls]") {
@@ -39,7 +33,7 @@ SCENARIO_METHOD(TlsFixture, "TLS imports enabled trusted Nintendo roots once",
                 REQUIRE(context.authmode == MBEDTLS_SSL_VERIFY_REQUIRED);
                 REQUIRE(context.profile == &mbedtls_x509_crt_profile_default);
                 REQUIRE(context.roots->loaded == 60);
-                curl_easy_cleanup(handle);
+                tls_easy_cleanup(handle);
             }
             THEN("no per-request trust imports occur") {
                 REQUIRE(tls_mock.parses == 60);
@@ -79,7 +73,7 @@ SCENARIO_METHOD(TlsFixture, "Trust service and backend failures fail closed",
         tls_mock.rng_init_failure = true;
         tls_initialize();
         REQUIRE(tls_easy_init() == nullptr);
-        REQUIRE(tls_mock.selections == 0);
+        REQUIRE(tls_mock.selections == 1);
         REQUIRE(tls_mock.rng_exits == 0);
     }
     GIVEN("the required backend is unavailable") {
@@ -122,7 +116,7 @@ SCENARIO_METHOD(TlsFixture,
     REQUIRE(tls_mock.ssl_exits == 1);
     REQUIRE(tls_mock.parses == 5);
     tls_cleanup();
-    REQUIRE(tls_mock.frees == 1);
+    REQUIRE(tls_mock.frees == 2);
     REQUIRE(tls_mock.cleanup_calls == 1);
 }
 
@@ -137,7 +131,8 @@ SCENARIO_METHOD(TlsFixture, "TLS refuses misconfigured or unavailable handles",
         tls_mock.option_failure =
             GENERATE(static_cast<int>(CURLOPT_SSL_VERIFYPEER),
                      static_cast<int>(CURLOPT_SSL_VERIFYHOST),
-                     static_cast<int>(CURLOPT_SSL_CTX_FUNCTION));
+                     static_cast<int>(CURLOPT_SSL_CTX_FUNCTION),
+                     static_cast<int>(CURLOPT_PROTOCOLS));
         REQUIRE(tls_easy_init() == nullptr);
         REQUIRE(tls_mock.easy_cleanups == 1);
     }
@@ -149,6 +144,7 @@ SCENARIO_METHOD(TlsFixture, "TLS refuses misconfigured or unavailable handles",
     GIVEN("a callback is invoked after trust has been freed") {
         REQUIRE(tls_easy_init() != nullptr);
         TlsCallback callback = tls_mock.callback;
+        tls_easy_cleanup(reinterpret_cast<CURL *>(1));
         tls_cleanup();
         mbedtls_ssl_config context = {};
         REQUIRE(callback(nullptr, &context, nullptr) ==
@@ -173,6 +169,7 @@ SCENARIO_METHOD(TlsFixture, "TLS randomness fails closed on CSPRNG errors",
                 MBEDTLS_ERR_ENTROPY_SOURCE_FAILED);
     }
     WHEN("a context outlives trust cleanup") {
+        tls_easy_cleanup(reinterpret_cast<CURL *>(1));
         tls_cleanup();
         REQUIRE(tls_mock.rng_exits == 1);
         REQUIRE(context.random(context.random_data, bytes, sizeof(bytes)) ==
@@ -203,7 +200,6 @@ SCENARIO_METHOD(TlsFixture,
         tls_cleanup();
         REQUIRE(tls_mock.frees == 1);
         REQUIRE(tls_mock.cleanup_calls == 1);
-        REQUIRE(tls_easy_init() == nullptr);
         WHEN("the process-level trust cache is initialized anew") {
             tls_initialize();
             REQUIRE(tls_easy_init() != nullptr);

@@ -5,6 +5,7 @@
 #include <mbedtls/x509_crt.h>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 
 #ifndef MBEDTLS_HAVE_TIME_DATE
 #error "OmniSave requires mbedTLS certificate date verification"
@@ -20,7 +21,9 @@ static bool s_curl_ready = false;
 static bool s_rng_ready = false;
 static bool s_trusted = false;
 static bool s_status_pending = false;
-static unsigned s_root_count = 0;
+static unsigned s_root_count = 0, s_handles = 0;
+static bool s_usable = false, s_attempted = false;
+static u64 s_last_attempt = 0;
 
 static void report(const char *message, unsigned code) {
     snprintf(g_http_last_err, CURL_ERROR_SIZE, "TLS: %s (0x%08X)", message,
@@ -114,19 +117,35 @@ static bool import_roots(void) {
     return true;
 }
 
+static bool clock_valid(void) {
+    u64 sdk = 0;
+    Result rc = timeGetCurrentTime(TimeType_UserSystemClock, &sdk);
+    time_t now = time(nullptr);
+    if (R_SUCCEEDED(rc) && now >= 0 &&
+        (static_cast<u64>(now) > sdk ? static_cast<u64>(now) - sdk
+                                     : sdk - static_cast<u64>(now)) <= 2)
+        return true;
+    report("certificate clock unavailable or out of sync", rc);
+    return false;
+}
+
 void tls_initialize(void) {
-    if (s_initialized)
+    u64 now = armGetSystemTick();
+    // Network operations own all handles on the main thread. Never reset shared
+    // curl/trust/clock state while a live transfer could still reference it.
+    if (s_usable || s_handles ||
+        (s_attempted && now - s_last_attempt < armNsToTicks(30000000000ULL)))
         return;
-    s_initialized = true;
-    s_status_pending = true;
+    tls_cleanup();
+    s_attempted = s_initialized = s_status_pending = true;
+    s_last_attempt = now;
     __libnx_init_time();
+    bool clock = clock_valid();
     mbedtls_x509_crt_init(&s_roots);
     Result random = csrngInitialize();
-    if (R_FAILED(random)) {
+    s_rng_ready = R_SUCCEEDED(random);
+    if (!s_rng_ready)
         report("Nintendo CSPRNG initialization failed", random);
-        return;
-    }
-    s_rng_ready = true;
     CURLsslset selected =
         curl_global_sslset(CURLSSLBACKEND_MBEDTLS, nullptr, nullptr);
     if (selected != CURLSSLSET_OK) {
@@ -142,6 +161,12 @@ void tls_initialize(void) {
     }
     s_curl_ready = true;
     s_trusted = import_roots();
+    if (!s_trusted) {
+        mbedtls_x509_crt_free(&s_roots);
+        mbedtls_x509_crt_init(&s_roots);
+        s_root_count = 0;
+    }
+    s_usable = s_trusted && s_rng_ready && clock;
 }
 
 // First network use occurs after setup has created the log directory. Startup
@@ -151,7 +176,7 @@ static void log_status(void) {
         return;
     FsFileSystem sd;
     if (R_SUCCEEDED(fsOpenSdCardFileSystem(&sd))) {
-        if (s_trusted)
+        if (s_usable)
             fs_log(&sd, "TLS_READY backend=mbedTLS roots=%u version=%s",
                    s_root_count, curl_version());
         else
@@ -162,6 +187,10 @@ static void log_status(void) {
 }
 
 void tls_cleanup(void) {
+    if (s_handles) {
+        report("cleanup deferred while handles are live", s_handles);
+        return;
+    }
     if (s_curl_ready)
         curl_global_cleanup();
     if (s_initialized)
@@ -172,7 +201,7 @@ void tls_cleanup(void) {
     s_initialized = false;
     s_status_pending = false;
     s_curl_ready = false;
-    s_trusted = false;
+    s_trusted = s_usable = s_attempted = false;
     s_root_count = 0;
 }
 
@@ -183,6 +212,7 @@ static int checked_random(void *, unsigned char *output, size_t size) {
         return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
     Result rc = csrngGetRandomBytes(output, size);
     if (R_FAILED(rc)) {
+        s_usable = false;
         report("Nintendo CSPRNG request failed", rc);
         return MBEDTLS_ERR_ENTROPY_SOURCE_FAILED;
     }
@@ -190,8 +220,12 @@ static int checked_random(void *, unsigned char *output, size_t size) {
 }
 
 static CURLcode configure_context(CURL *, void *context, void *) {
-    if (!s_trusted || !context)
+    if (!s_usable || !context)
         return CURLE_SSL_CACERT_BADFILE;
+    if (!clock_valid()) {
+        s_usable = false;
+        return CURLE_SSL_CONNECT_ERROR;
+    }
     auto *config = static_cast<mbedtls_ssl_config *>(context);
     mbedtls_ssl_conf_rng(config, checked_random, nullptr);
     mbedtls_ssl_conf_authmode(config, MBEDTLS_SSL_VERIFY_REQUIRED);
@@ -200,9 +234,10 @@ static CURLcode configure_context(CURL *, void *context, void *) {
     return CURLE_OK;
 }
 
-CURL *tls_easy_init(void) {
+CURL *tls_easy_init(bool https) {
+    tls_initialize();
     log_status();
-    if (!s_trusted || !s_curl_ready)
+    if (!s_curl_ready || (https && !s_usable))
         return nullptr;
     CURL *curl = curl_easy_init();
     if (!curl)
@@ -213,10 +248,21 @@ CURL *tls_easy_init(void) {
     if (result == CURLE_OK)
         result =
             curl_easy_setopt(curl, CURLOPT_SSL_CTX_FUNCTION, configure_context);
+    if (result == CURLE_OK)
+        result = curl_easy_setopt(curl, CURLOPT_PROTOCOLS,
+                                  https ? CURLPROTO_HTTPS : CURLPROTO_HTTP);
     if (result != CURLE_OK) {
         report("cannot configure verified TLS", static_cast<unsigned>(result));
         curl_easy_cleanup(curl);
         return nullptr;
     }
+    ++s_handles;
     return curl;
+}
+
+void tls_easy_cleanup(CURL *curl) {
+    if (!curl)
+        return;
+    curl_easy_cleanup(curl);
+    --s_handles;
 }

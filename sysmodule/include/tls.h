@@ -1,10 +1,13 @@
 #pragma once
 #include <curl/curl.h>
 
-// Called once at process startup/shutdown, outside transfer execution.
+// Startup preparation; failed initialization retries at most once per 30
+// seconds, only with no live handles. Shutdown cleanup likewise requires no
+// live handles.
 void tls_initialize(void);
 void tls_cleanup(void);
 
-// Configures verified mbedTLS with the cached Nintendo trust store.
-// Returns NULL rather than permitting a request without trusted roots.
-CURL *tls_easy_init(void);
+// HTTPS fails closed without trusted roots, RNG, and a valid certificate clock.
+// Explicit HTTP is HTTP-only, never a fallback for failed HTTPS.
+CURL *tls_easy_init(bool https = true);
+void tls_easy_cleanup(CURL *curl);

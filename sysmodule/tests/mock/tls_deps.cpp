@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <ctime>
 
 TlsMock tls_mock;
 char g_http_last_err[CURL_ERROR_SIZE] = {};
@@ -17,7 +18,23 @@ static bool fault(RootFault kind) {
 extern "C" bool hosversionAtLeast(u32 major, u32 minor, u32 micro) {
     return tls_mock.firmware >= ((major << 16) | (minor << 8) | micro);
 }
-extern "C" void __libnx_init_time(void) { ++tls_mock.clock_initializations; }
+extern "C" void __libnx_init_time(void) {
+    ++tls_mock.clock_initializations;
+    if (!tls_mock.clock_bootstrap_failure)
+        tls_mock.c_time = tls_mock.sdk_time;
+}
+extern "C" time_t time(time_t *output) noexcept {
+    time_t now = tls_mock.c_time;
+    if (output)
+        *output = now;
+    return now;
+}
+extern "C" Result timeGetCurrentTime(TimeType, u64 *output) {
+    *output = tls_mock.sdk_time;
+    return tls_mock.clock_read_failure ? 1 : 0;
+}
+extern "C" u64 armGetSystemTick(void) { return tls_mock.ticks; }
+extern "C" u64 armNsToTicks(u64 ns) { return ns * 192 / 10000; }
 extern "C" Result csrngInitialize(void) {
     return tls_mock.rng_init_failure ? 1 : 0;
 }
@@ -116,9 +133,15 @@ extern "C" const char *curl_version(void) {
     return "libcurl/7.69.1 mbedTLS/2.28.10";
 }
 extern "C" CURL *curl_easy_init(void) {
-    return tls_mock.easy_failure ? nullptr : reinterpret_cast<CURL *>(1);
+    if (tls_mock.easy_failure)
+        return nullptr;
+    ++tls_mock.live_easy;
+    return reinterpret_cast<CURL *>(1);
 }
-extern "C" void curl_easy_cleanup(CURL *) { ++tls_mock.easy_cleanups; }
+extern "C" void curl_easy_cleanup(CURL *) {
+    ++tls_mock.easy_cleanups;
+    --tls_mock.live_easy;
+}
 extern "C" CURLcode curl_easy_setopt(CURL *, CURLoption option, ...) {
     if (static_cast<int>(option) == tls_mock.option_failure)
         return CURLE_UNKNOWN_OPTION;
@@ -130,6 +153,8 @@ extern "C" CURLcode curl_easy_setopt(CURL *, CURLoption option, ...) {
         tls_mock.hostname = va_arg(args, long);
     if (option == CURLOPT_SSL_CTX_FUNCTION)
         tls_mock.callback = va_arg(args, TlsCallback);
+    if (option == CURLOPT_PROTOCOLS)
+        tls_mock.protocols = va_arg(args, long);
     va_end(args);
     return CURLE_OK;
 }
