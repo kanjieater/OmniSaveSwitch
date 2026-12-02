@@ -107,8 +107,20 @@ target_link_libraries(omnisave_state_tests PRIVATE
 )
 target_compile_options(omnisave_state_tests PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
+# TLS trust policy uses isolated native/curl/mbedTLS mocks (no network).
+add_executable(omnisave_tls_tests
+    test_tls.cpp
+    test_tls_recovery.cpp
+    ${SOURCE_DIR}/tls.cpp
+    ${MOCK_DIR}/tls_deps.cpp
+)
+target_include_directories(omnisave_tls_tests BEFORE PRIVATE ${MOCK_DIR} ${INCLUDE_DIR})
+target_link_libraries(omnisave_tls_tests PRIVATE Catch2::Catch2WithMain)
+target_compile_options(omnisave_tls_tests PRIVATE -Wall -Wextra)
+
 # ── CTest integration ──────────────────────────────────────────────────────────
 include(CTest)
 include(Catch)
 catch_discover_tests(omnisave_tests)
 catch_discover_tests(omnisave_state_tests)
+catch_discover_tests(omnisave_tls_tests)

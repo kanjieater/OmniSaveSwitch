@@ -1,7 +1,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <curl/curl.h>
+#include "tls.h"
 #include "omnisave.h"
 #include "activity.h"
 #include "game_event.h"
@@ -102,11 +102,11 @@ void __appInit(void) {
     s_socket_init_rc = socketInitialize(&sock_cfg);
 
     nifmInitialize(NifmServiceType_User);
-    curl_global_init(CURL_GLOBAL_DEFAULT);
+    tls_initialize();
 }
 
 void __appExit(void) {
-    curl_global_cleanup();
+    tls_cleanup();
     nsExit();
     accountExit();
     socketExit();

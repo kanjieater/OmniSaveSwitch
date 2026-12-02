@@ -85,7 +85,7 @@ typedef struct {
     char server_host[256];
     u16  server_port;
     char device_token[256];   // optional; if set, sent as Authorization: Bearer header
-    bool verify_tls;          // true = verify peer cert when scheme is https; set false for self-signed certs
+    bool verify_tls;          // legacy config field; HTTPS verification is always required
     char device_suffix[32];   // optional; appended as "-<suffix>" to MAC to distinguish SysNAND/EmuNAND
 } OmniSaveConfig;
 

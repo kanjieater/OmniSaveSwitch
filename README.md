@@ -122,7 +122,7 @@ Edit the file to point at your server and set a nickname. The `device_token` is 
 | `device_token` | Set automatically after pairing. Do not edit manually. |
 | `nickname` | Optional label sent to the server on first registration. The server uses it as the default device name. |
 | `verbose_notifications` | Set to `1` to also receive notifications for conflict and sweep events (default `0`). |
-| `verify_tls` | Set to `0` if your server uses a self-signed certificate. |
+| `verify_tls` | Legacy setting, ignored. HTTPS certificate, hostname, and date verification are always required using Nintendo's trusted system CAs. |
 | `device_suffix` | Optional. Appended to the device ID to distinguish environments (e.g. `device_suffix=emu` for EmuNAND). |
 
 ### SysNAND and EmuNAND
@@ -255,7 +255,7 @@ If multiple people share an OmniSave server and each has the same game installed
 The sysmodule hasn't been able to reach the server. Check:
 - `server_address` in `config.ini` is set and correct.
 - The server is running and reachable from the device's network.
-- If using `https://`, try `verify_tls=0` if the server uses a self-signed cert.
+- HTTPS requires a certificate chaining to Nintendo's trusted system CAs. Self-signed certificates and the legacy `verify_tls=0` bypass are not supported.
 
 **Overlay shows "Sysmodule offline"**
 
