@@ -1,5 +1,21 @@
 # Changelog
 
+## [2.0.0](https://github.com/kanjieater/OmniSaveSwitch/compare/v1.4.0...v2.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tls:** verify_tls=0 no longer disables HTTPS verification.
+
+### Bug Fixes
+
+* **ci:** restore token-safe versioned releases ([6ac50ad](https://github.com/kanjieater/OmniSaveSwitch/commit/6ac50ad3325f79e24aa93f351404e094c86ffa52))
+* **ci:** restore token-safe versioned releases ([e7a42ee](https://github.com/kanjieater/OmniSaveSwitch/commit/e7a42ee9162defcea08de1aef74700ed3dde4c20))
+* **tls:** initialize the certificate clock ([4616af5](https://github.com/kanjieater/OmniSaveSwitch/commit/4616af52a92387874d87ec8597a4e693cdf3ed77))
+* **tls:** recover preparation at quiescent points ([548e805](https://github.com/kanjieater/OmniSaveSwitch/commit/548e805889bc578ef394121a5e13ccb57939ef75))
+* **tls:** use verified mbedTLS with Nintendo CAs ([ed3dbac](https://github.com/kanjieater/OmniSaveSwitch/commit/ed3dbaca044667e2011da58b9e88124c5cb4ef0c))
+* **tls:** use verified mbedTLS with system CAs ([2db0e12](https://github.com/kanjieater/OmniSaveSwitch/commit/2db0e127232898a5456f5b82fbe6bb51a577c828))
+
 ## [1.4.0](https://github.com/kanjieater/OmniSaveSwitch/compare/v1.3.3...v1.4.0) (2026-07-03)
 
 
