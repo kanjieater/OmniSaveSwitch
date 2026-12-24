@@ -122,6 +122,10 @@ Result fsDirRead(FsDir* dir, s64* out_count, size_t max_entries,
             *out_count = 0;
             return 1;
         }
+        if (vfs->dir_read_fail_countdown > 0 && --vfs->dir_read_fail_countdown == 0) {
+            *out_count = 0;
+            return 1;
+        }
     }
     auto it = g_dir_cache.find(dir);
     if (it == g_dir_cache.end()) { *out_count = 0; return 1; }
@@ -159,6 +163,10 @@ Result fsFsOpenFile(FsFileSystem* fs, const char* path, u32 mode, FsFile* out) {
 
 Result fsFileRead(FsFile* f, s64 off, void* buf, u64 size, u32, u64* nr_out) {
     auto* vfs = static_cast<VfsData*>(f->impl);
+    if (vfs->read_fail_countdown > 0 && --vfs->read_fail_countdown == 0) {
+        *nr_out = 0;
+        return 1;
+    }
     auto& data = vfs->files[std::string(f->path)];
     if ((size_t)off >= data.size()) { *nr_out = 0; return 0; }
     u64 avail = (u64)(data.size() - (size_t)off);
@@ -170,6 +178,8 @@ Result fsFileRead(FsFile* f, s64 off, void* buf, u64 size, u32, u64* nr_out) {
 
 Result fsFileWrite(FsFile* f, s64 off, const void* buf, u64 size, u32) {
     auto* vfs = static_cast<VfsData*>(f->impl);
+    if (vfs->write_fail_countdown > 0 && --vfs->write_fail_countdown == 0)
+        return 1;
     auto& data = vfs->files[std::string(f->path)];
     if ((size_t)off + size > data.size())
         data.resize((size_t)off + size);
@@ -209,12 +219,16 @@ Result fsFsRenameDirectory(FsFileSystem* fs, const char* src, const char* dst) {
 
 Result fsFsCreateFile(FsFileSystem* fs, const char* path, s64 size, u32) {
     auto* vfs = static_cast<VfsData*>(fs->impl);
+    if (vfs->create_fail_countdown > 0 && --vfs->create_fail_countdown == 0)
+        return 1;
     vfs->files[std::string(path)] = std::vector<uint8_t>((size_t)(size < 0 ? 0 : size));
     return 0;
 }
 
 Result fsFsDeleteFile(FsFileSystem* fs, const char* path) {
     auto* vfs = static_cast<VfsData*>(fs->impl);
+    if (vfs->delete_fail_countdown > 0 && --vfs->delete_fail_countdown == 0)
+        return 1;
     vfs->files.erase(std::string(path));
     return 0;
 }
@@ -227,6 +241,8 @@ Result fsFsCreateDirectory(FsFileSystem* fs, const char* path) {
 
 Result fsFsDeleteDirectoryRecursively(FsFileSystem* fs, const char* path) {
     auto* vfs = static_cast<VfsData*>(fs->impl);
+    if (vfs->delete_fail_countdown > 0 && --vfs->delete_fail_countdown == 0)
+        return 1;
     vfs->remove_dir_recursive(path);
     return 0;
 }
@@ -249,7 +265,14 @@ Result fsFsRenameFile(FsFileSystem* fs, const char* src, const char* dst) {
     return 0;
 }
 
-Result fsFsCommit(FsFileSystem*) { return 0; }
+Result fsFsCommit(FsFileSystem* fs) {
+    if (fs && fs->impl) {
+        auto* vfs = static_cast<VfsData*>(fs->impl);
+        if (vfs->commit_fail_countdown > 0 && --vfs->commit_fail_countdown == 0)
+            return 1;
+    }
+    return 0;
+}
 
 // ── Account service stubs (all fail — save_ops hardware paths not exercised) ──
 

@@ -283,6 +283,12 @@ int save_inject(const char* key, FsFileSystem* sd, const char* target_user_key) 
     u64 title_id = (u64)strtoull(tid, NULL, 16);
     if (title_id == 0) return -1;
 
+    // Pre-validate inbound archive BEFORE touching, creating, or clearing live save data.
+    if (!validate_save_archive(sd, packed_path)) {
+        fs_log(sd, "INJECT_ARCHIVE_INVALID title=%s path=%s", tid, packed_path);
+        return -2;
+    }
+
     // Resolve the target account UID. Priority:
     // 1. Exact match of target_user_key against local accounts.
     // 2. accountGetLastOpenedUser() — fallback, logged as USER_CONTEXT_FALLBACK.
@@ -342,8 +348,13 @@ int save_inject(const char* key, FsFileSystem* sd, const char* target_user_key) 
                         space_inferred = true;
                     }
                     if (batch[i].uid.uid[0] == inject_uid.uid[0]) {
-                        inject_space = (FsSaveDataSpaceId)batch[i].save_data_space_id;
-                        existing_save = true;
+                        inject_space     = (FsSaveDataSpaceId)batch[i].save_data_space_id;
+                        s_save_data_size = (u64)batch[i].size;
+                        s_save_data_id   = batch[i].save_data_id;
+                        s_save_space_id  = batch[i].save_data_space_id;
+                        snprintf(s_uid_hex, sizeof(s_uid_hex), "%016llX",
+                                 (unsigned long long)inject_uid.uid[0]);
+                        existing_save    = true;
                         break;
                     }
                 }
@@ -409,14 +420,26 @@ int save_inject(const char* key, FsFileSystem* sd, const char* target_user_key) 
                tid, (long long)delta, (unsigned)ext_rc);
     }
 
-    bool ok = clear_save_root(&save_fs);
-    if (!ok) fs_log(sd, "INJECT_CLEAR_FAIL title=%s", tid);
-    if (ok) ok = unpack_save(sd, packed_path, &save_fs, NULL);
-    if (!ok) fs_log(sd, "INJECT_UNPACK_FAIL title=%s", tid);
+    char rollback_path[FS_MAX_PATH];
+    snprintf(rollback_path, sizeof(rollback_path), OMNI_ROOT "/rollback/%s-%s.zip",
+             tid, s_uid_hex);
+
+    bool ok = restore_save_from_archive(
+        sd, packed_path, &save_fs, existing_save, rollback_path, s_save_data_size,
+        /*pre_validated=*/true);
     if (ok) {
-        fsFsCommit(&save_fs);
         snap_hash_update_from_archive(sd, key, packed_path);
     }
     fsFsClose(&save_fs);
-    return ok ? 1 : 0;
+    if (ok) return 1;
+    // If a rollback archive remains preserved on SD (prior or current double-failure),
+    // return -2 so FSM does not retry 1s later and run save_extract over half-written data.
+    if (existing_save) {
+        FsFile rb_probe;
+        if (R_SUCCEEDED(fsFsOpenFile(sd, rollback_path, FsOpenMode_Read, &rb_probe))) {
+            fsFileClose(&rb_probe);
+            return -2;
+        }
+    }
+    return 0;
 }

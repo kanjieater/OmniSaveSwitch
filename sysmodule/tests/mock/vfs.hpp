@@ -21,9 +21,21 @@ struct VfsData {
     std::set<std::string> dirs;
     // If true, the next fsDirRead call returns failure (rc=1) and resets itself.
     bool fail_next_dir_read = false;
+    // If > 0, the Nth fsDirRead call fails (rc=1).
+    int dir_read_fail_countdown = 0;
     // If > 0, the Nth fsFsRenameFile call fails (rc=1). Decremented each call;
     // fails and resets when it reaches 1 (i.e. set to 2 to fail on 2nd rename).
     int rename_fail_countdown = 0;
+    // If > 0, the Nth fsFsDeleteFile / fsFsDeleteDirectoryRecursively call fails.
+    int delete_fail_countdown = 0;
+    // If > 0, the Nth fsFileWrite call fails (rc=1).
+    int write_fail_countdown = 0;
+    // If > 0, the Nth fsFsCreateFile call fails (rc=1).
+    int create_fail_countdown = 0;
+    // If > 0, the Nth fsFileRead call fails (rc=1).
+    int read_fail_countdown = 0;
+    // If > 0, the Nth fsFsCommit call fails (rc=1).
+    int commit_fail_countdown = 0;
 
     // Return immediate children of parent_path, filtered by mode
     // (FsDirOpenMode_ReadFiles | FsDirOpenMode_ReadDirs).
