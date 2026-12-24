@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.1](https://github.com/kanjieater/OmniSaveSwitch/compare/v2.0.0...v2.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **sysmodule:** drain all root entries in clear_save_root and harden inbound save restore ([#20](https://github.com/kanjieater/OmniSaveSwitch/issues/20), [#21](https://github.com/kanjieater/OmniSaveSwitch/issues/21)) ([61ae37a](https://github.com/kanjieater/OmniSaveSwitch/commit/61ae37a0775a11523bc8d3041ea67cf8393cd9d2))
+* **sysmodule:** drain all save root entries and validate/rollback inbound save restores ([b63fbec](https://github.com/kanjieater/OmniSaveSwitch/commit/b63fbeccef8f6f22f7d91dfd842b8eacfa15728e))
+
 ## [2.0.0](https://github.com/kanjieater/OmniSaveSwitch/compare/v1.4.0...v2.0.0) (2026-12-02)
 
 
