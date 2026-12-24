@@ -469,6 +469,21 @@ static void do_delivering(FsFileSystem* sd, const InputSnapshot* snap) {
         notif_push("inject-fail", msg);
         state_append_event(sd, "error", msg);
         fs_log(sd, "INJECT_FAIL_PERMANENT key=%s (create failed)", s_active_key);
+    } else if (inject_rc == -2) {
+        // Permanent for this snapshot (invalid/unsupported archive or preserved rollback):
+        // mark FAILED immediately without retrying or blocking future valid restores.
+        transport_error_fail(sd, s_active_key);
+        fsFsDeleteDirectoryRecursively(sd, inbound_dir);
+        fsFsDeleteFile(sd, inbound_json);
+        fsFsCommit(sd);
+        s_inject_fail_tid[0] = '\0';
+        s_inject_fail_count  = 0;
+        char msg[96];
+        snprintf(msg, sizeof(msg), "%s Restore Failed", label);
+        notif_push("inject-fail", msg);
+        state_append_event(sd, "error", msg);
+        fs_log(sd, "INJECT_FAIL_PERMANENT key=%s (invalid archive or preserved rollback)",
+               s_active_key);
     } else {
         // Transient: track per-title streak; retry up to 3 times before giving up.
         if (strcmp(tid, s_inject_fail_tid) != 0) {

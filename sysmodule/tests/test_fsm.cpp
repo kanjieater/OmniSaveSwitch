@@ -434,6 +434,28 @@ SCENARIO("DELIVERING: inject permanent failure → IDLE, title blocked", "[fsm][
     }
 }
 
+SCENARIO("DELIVERING: permanent invalid archive (-2) fails immediately without blocking title", "[fsm][delivering]") {
+    GIVEN("inject returns -2 (invalid/unsupported archive or preserved rollback)") {
+        setup();
+        g_mock_inject_rc = -2;
+        auto snap = blank_snap();
+        snap.has_inbound = true;
+        strncpy(snap.inbound_key, KEY_A, sizeof(snap.inbound_key));
+
+        WHEN("one deliver cycle runs") {
+            fsm_tick(&g_fs, &snap); // IDLE → INBOUND_READY
+            fsm_tick(&g_fs, &snap); // INBOUND_READY → DELIVERING
+            fsm_tick(&g_fs, &snap); // DELIVERING → IDLE
+
+            THEN("transitions to IDLE") { REQUIRE(fsm_get_state() == IDLE); }
+            AND_THEN("permanent error reported immediately") { REQUIRE(g_mock_error_fail_calls == 1); }
+            AND_THEN("title is NOT blocked for future valid restores") {
+                REQUIRE_FALSE(fsm_is_title_inject_blocked("AABBCCDDAABBCCDD"));
+            }
+        }
+    }
+}
+
 SCENARIO("DELIVERING: 3 transient inject failures → permanent error", "[fsm][delivering]") {
     GIVEN("inject returns 0 three times for the same title without FSM reset") {
         setup();
